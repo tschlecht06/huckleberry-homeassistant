@@ -1103,6 +1103,49 @@
             "name": "Previous duration"
           }
         }
+      },
+      "bottle_total_today": {
+        "name": "Bottle total today",
+        "state_attributes": {
+          "entries": {
+            "name": "Entries"
+          }
+        }
+      },
+      "feed_reminder": {
+        "name": "Feed reminder",
+        "state": {
+          "at": "At specific times",
+          "in": "Interval"
+        },
+        "state_attributes": {
+          "interval_enabled": {
+            "name": "Interval enabled"
+          },
+          "interval_value_raw": {
+            "name": "Interval value (raw)"
+          },
+          "interval_daytime_only": {
+            "name": "Interval daytime only"
+          },
+          "interval_days": {
+            "name": "Interval days"
+          },
+          "at_times_raw": {
+            "name": "At times (raw)"
+          }
+        }
+      },
+      "next_feed_due": {
+        "name": "Next feed due",
+        "state_attributes": {
+          "reminder_mode": {
+            "name": "Reminder mode"
+          },
+          "interval_minutes": {
+            "name": "Interval (minutes)"
+          }
+        }
       }
     },
     "switch": {

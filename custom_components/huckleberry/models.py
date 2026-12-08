@@ -84,6 +84,8 @@ class HuckleberryChildState:
     pump_status: FirebasePumpDocumentData | None = None
     activity_status: FirebaseActivityDocumentData | None = None
     child_document: FirebaseChildDocument | None = None
+    bottle_total_today_ml: float | None = None
+    bottle_total_today_count: int = 0
 
     @property
     def growth_data(self) -> FirebaseLastGrowthData | None:

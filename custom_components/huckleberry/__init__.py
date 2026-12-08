@@ -27,6 +27,7 @@ from huckleberry_api.firebase_types import (
     BottleType,
     FeedSide,
     FirebaseActivityDocumentData,
+    FirebaseBottleFeedIntervalData,
     FirebaseChildDocument,
     FirebaseCuratedFoodDocument,
     FirebaseCustomFoodTypeDocument,
@@ -86,6 +87,9 @@ MEDICATION_UNIT_OPTIONS: Final[tuple[str, ...]] = tuple(get_args(MedicationUnits
 DiaperAmount = Literal["little", "medium", "big"]
 GrowthUnits = Literal["metric", "imperial"]
 BottleUnits = Literal["ml", "oz"]
+# US customary fluid ounce to milliliter — used to normalize today's bottle
+# total to a single unit regardless of what each entry was logged in.
+ML_PER_FLUID_OUNCE: Final = 29.5735
 
 
 class HuckleberryEntryData(TypedDict):
@@ -1187,7 +1191,43 @@ class HuckleberryDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Huckleber
     async def _async_update_data(self) -> dict[str, HuckleberryChildState]:
         """Refresh auth/session state while listeners provide live data."""
         await self.api.ensure_session()
+        await self._async_refresh_bottle_totals_today()
         return dict(self._realtime_data)
+
+    async def _async_refresh_bottle_totals_today(self) -> None:
+        """Refresh each child's total bottle volume logged so far today.
+
+        Real-time listeners only carry the most recent bottle entry, not a running
+        daily total, so this queries the interval history (the same API the
+        calendar platform uses) once per coordinator refresh instead.
+        """
+        now = dt_util.now()
+        start_of_day = dt_util.start_of_local_day(now)
+        results = await asyncio.gather(
+            *(self.api.list_feed_intervals(child.uid, start_of_day, now) for child in self.children),
+            return_exceptions=True,
+        )
+        for child, result in zip(self.children, results, strict=True):
+            if isinstance(result, BaseException):
+                _LOGGER.warning("Failed to refresh today's bottle total for %s: %s", child.uid, result)
+                continue
+
+            total_ml = 0.0
+            count = 0
+            for interval in result:
+                if not isinstance(interval, FirebaseBottleFeedIntervalData):
+                    continue
+                if interval.amount is None:
+                    continue
+                units = (interval.units or "ml").lower()
+                total_ml += interval.amount * ML_PER_FLUID_OUNCE if units == "oz" else interval.amount
+                count += 1
+
+            state = self._realtime_data.get(child.uid)
+            if state is None:
+                continue
+            state.bottle_total_today_ml = total_ml
+            state.bottle_total_today_count = count
 
     async def async_shutdown(self) -> None:
         """Shutdown coordinator and stop active listeners."""
@@ -1227,6 +1267,16 @@ class HuckleberryDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Huckleber
         """Return the current activities document for a child."""
         state = self.get_state(child_uid)
         return state.activity_status if state is not None else None
+
+    def get_bottle_total_today_ml(self, child_uid: str) -> float | None:
+        """Return today's total bottle volume in mL for a child."""
+        state = self.get_state(child_uid)
+        return state.bottle_total_today_ml if state is not None else None
+
+    def get_bottle_total_today_count(self, child_uid: str) -> int:
+        """Return the number of bottle feeds logged today for a child."""
+        state = self.get_state(child_uid)
+        return state.bottle_total_today_count if state is not None else 0
 
     def get_child_document(self, child_uid: str) -> FirebaseChildDocument | None:
         """Return the current child document for a child."""

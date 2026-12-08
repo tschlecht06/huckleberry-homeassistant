@@ -17,6 +17,7 @@ from .features.activity import (
 from .features.bottle import build_bottle_sensors
 from .features.child import build_child_sensors
 from .features.diaper import build_diaper_sensors
+from .features.feed_reminder import build_feed_reminder_sensors
 from .features.growth import build_growth_sensors
 from .features.medication import build_medication_sensors
 from .features.nursing import build_nursing_sensors
@@ -49,6 +50,7 @@ async def async_setup_entry(
     activity_sensors = build_activity_sensors(coordinator, entry_data["children"])
     entities.extend(activity_sensors)
     entities.extend(build_sweetspot_sensors(coordinator, entry_data["children"]))
+    entities.extend(build_feed_reminder_sensors(coordinator, entry_data["children"]))
 
     async_add_entities(entities)
 
